@@ -1,7 +1,6 @@
 import json
 import os
 
-import altair as alt
 import pandas as pd
 import streamlit as st
 import torch
@@ -11,24 +10,33 @@ from transformers import AutoModelForSequenceClassification, AutoTokenizer
 HF_REPO_ID = "nonono9999/indobert-berita"
 LOCAL_DIR = "model_indoBERT_berita"  # dipakai jika ada (uji di laptop)
 
-EXAMPLES = {
-    "Keuangan": "Bank Indonesia mempertahankan suku bunga acuan",
-    "Olahraga": "Timnas Indonesia menang tipis di laga uji coba",
-    "Teknologi": "Ponsel lipat terbaru resmi meluncur di Indonesia",
-    "Wisata": "Pantai tersembunyi di Gunungkidul ramai dikunjungi turis",
-}
-
 st.set_page_config(page_title="Klasifikasi Topik Berita", page_icon="📰")
 st.markdown("""<style>
-@import url('https://fonts.googleapis.com/css2?family=Newsreader:wght@500;700&display=swap');
-h1, h2, h3 {font-family: 'Newsreader', Georgia, serif !important;}
-.masthead {border-top: 6px solid #14213D; border-bottom: 1px solid #14213D;
-           padding: .4rem 0 1rem; margin-bottom: 1.2rem;}
-.masthead h1 {margin: 0; font-size: 2.6rem;}
-.masthead p {margin: 0;}
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap');
+.stApp {background: #F4F6FB; color: #14213D;}
+.stApp h1, .stApp h2, .stApp h3, .stApp p, .stApp label, .stApp button, .stApp input {
+    font-family: 'Plus Jakarta Sans', sans-serif;}
+.hero {background: linear-gradient(120deg, #101A3D, #2B3A8F 65%, #5146C9);
+    border-radius: 22px; padding: 2.4rem 2rem; margin-bottom: 1.2rem;}
+.hero h1 {color: #fff; font-size: 2.4rem; font-weight: 800; margin: 0; line-height: 1.15;}
+.hero p {color: #D5DAFF; margin: .6rem 0 0;}
+[data-testid="stForm"], [data-testid="stMetric"] {background: #fff;
+    border: 1px solid #E1E5F2; border-radius: 16px; padding: 1.1rem;}
+.stApp [data-testid="stFormSubmitButton"] button, .stApp .stButton button {
+    background: #3F37C9; color: #fff; border: 0; border-radius: 10px; padding: .5rem 1.4rem;}
+.result {background: #fff; border-radius: 16px; border: 1px solid #E1E5F2;
+    padding: 1.4rem 1.6rem; margin: 1rem 0;}
+.result .top {display: flex; justify-content: space-between; align-items: baseline;
+    flex-wrap: wrap; font-size: 2rem; font-weight: 800; margin-bottom: 1rem;}
+.result .top span:last-child {color: #3F37C9;}
+.row {display: grid; grid-template-columns: 7.5rem 1fr 3.5rem; gap: .8rem;
+    align-items: center; margin: .5rem 0; font-size: .9rem;}
+.track {background: #EDEFF8; border-radius: 99px; height: 10px; overflow: hidden;}
+.fill {background: linear-gradient(90deg, #3F37C9, #8B7CF6); height: 100%;}
+.row span:last-child {text-align: right;}
 </style>
-<div class="masthead"><h1>Klasifikasi Topik Berita</h1>
-<p>Mengenali topik dari judul berita berbahasa Indonesia dengan IndoBERT</p></div>
+<div class="hero"><h1>Klasifikasi Topik Berita</h1>
+<p>Masukkan judul berita berbahasa Indonesia, IndoBERT akan menebak topiknya.</p></div>
 """, unsafe_allow_html=True)
 
 
@@ -60,36 +68,26 @@ def predict(texts):
         return torch.softmax(model(**inputs).logits, dim=-1).tolist()
 
 
-def use_example(text):
-    st.session_state.title = text
-
-
 single, batch, about = st.tabs(["Satu judul", "Banyak judul", "Tentang model"])
 
 with single:
-    st.write("Coba contoh:")
-    for col, (name, text) in zip(st.columns(len(EXAMPLES)), EXAMPLES.items()):
-        col.button(name, on_click=use_example, args=(text,))
-    title = st.text_input("Judul berita", key="title",
-                          placeholder="Ketik judul, lalu tekan Enter")
+    with st.form("single"):
+        title = st.text_input("Judul berita",
+                              placeholder="Tulis judul lengkap, bukan hanya satu kata")
+        st.form_submit_button("Klasifikasikan")
     if title.strip():
         probs = predict([title.strip()])[0]
-        data = pd.DataFrame({"Kategori": [category(i) for i in range(len(probs))],
-                             "Probabilitas": probs})
-        top = data.loc[data["Probabilitas"].idxmax()]
-        st.subheader(f"Topik: {top['Kategori']}")
-        st.write(f"Tingkat keyakinan model: **{top['Probabilitas']:.1%}**")
-        if top["Probabilitas"] < 0.6:
-            st.info("Model kurang yakin. Judul ini mungkin mencakup lebih dari satu topik.")
-        chart = alt.Chart(data).mark_bar().encode(
-            x=alt.X("Probabilitas:Q", axis=alt.Axis(format="%"),
-                    scale=alt.Scale(domain=[0, 1])),
-            y=alt.Y("Kategori:N", sort="-x", title=None),
-            color=alt.condition(alt.datum.Kategori == top["Kategori"],
-                                alt.value("#B3261E"), alt.value("#B8C0CC")),
-            tooltip=["Kategori", alt.Tooltip("Probabilitas:Q", format=".2%")],
-        )
-        st.altair_chart(chart, use_container_width=True)
+        ranked = sorted(((p, category(i)) for i, p in enumerate(probs)), reverse=True)
+        best_p, best = ranked[0]
+        bars = "".join(
+            f'<div class="row"><span>{name}</span><div class="track">'
+            f'<div class="fill" style="width:{p:.1%}"></div></div>'
+            f'<span>{p:.1%}</span></div>' for p, name in ranked)
+        st.markdown(f'<div class="result"><div class="top"><span>{best}</span>'
+                    f'<span>{best_p:.1%}</span></div>{bars}</div>',
+                    unsafe_allow_html=True)
+        if len(title.split()) < 4:
+            st.info("Judul terlalu pendek, hasilnya bisa meleset. Coba judul lengkap.")
 
 with batch:
     raw = st.text_area("Satu judul per baris (maksimal 50)", height=160)
