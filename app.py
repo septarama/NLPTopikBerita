@@ -8,7 +8,7 @@ from huggingface_hub import hf_hub_download
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 # GANTI dengan repo model Anda di Hugging Face
-HF_REPO_ID = "USERNAME/indobert-berita"
+HF_REPO_ID = "nonono9999/indobert-berita"
 # Jika folder ini ada (uji di laptop), model dibaca dari sini
 LOCAL_DIR = "model_indoBERT_berita"
 
