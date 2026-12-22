@@ -69,7 +69,7 @@ single, batch, about = st.tabs(["Satu judul", "Banyak judul", "Tentang model"])
 with single:
     st.write("Coba contoh:")
     for col, (name, text) in zip(st.columns(len(EXAMPLES)), EXAMPLES.items()):
-        col.button(name, on_click=use_example, args=(text,), width="stretch")
+        col.button(name, on_click=use_example, args=(text,))
     title = st.text_input("Judul berita", key="title",
                           placeholder="Ketik judul, lalu tekan Enter")
     if title.strip():
@@ -89,7 +89,7 @@ with single:
                                 alt.value("#B3261E"), alt.value("#B8C0CC")),
             tooltip=["Kategori", alt.Tooltip("Probabilitas:Q", format=".2%")],
         )
-        st.altair_chart(chart, width="stretch")
+        st.altair_chart(chart, use_container_width=True)
 
 with batch:
     raw = st.text_area("Satu judul per baris (maksimal 50)", height=160)
@@ -102,7 +102,7 @@ with batch:
                      "Keyakinan": f"{max(p):.1%}"}
                     for t, p in zip(lines, predict(lines))]
             result = pd.DataFrame(rows)
-            st.dataframe(result, hide_index=True, width="stretch")
+            st.dataframe(result, hide_index=True, use_container_width=True)
             st.download_button("Unduh CSV", result.to_csv(index=False),
                                "hasil_klasifikasi.csv", "text/csv")
 
